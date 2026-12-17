@@ -13,6 +13,19 @@ const UI_RESOURCE_URI  = 'ui://wordpress/color-palette.html';
 const UI_RESOURCE_MIME = 'text/html;profile=mcp-app';
 
 /**
+ * MCP Apps hints for the UI resource. Inline only, so the host keeps the editor
+ * inside the conversation instead of moving it to a side panel or full screen.
+ */
+function ui_resource_meta(): array {
+	return array(
+		'ui' => array(
+			'availableDisplayModes' => array( 'inline' ),
+			'prefersBorder'         => true,
+		),
+	);
+}
+
+/**
  * JSON Schema for one palette entry, shared by every ability.
  */
 function color_schema(): array {
@@ -163,6 +176,7 @@ function register_abilities(): void {
 					'type'     => 'resource',
 					'uri'      => UI_RESOURCE_URI,
 					'mimeType' => UI_RESOURCE_MIME,
+					'_meta'    => ui_resource_meta(),
 				),
 			),
 		)
@@ -278,6 +292,7 @@ function color_palette_ui() {
 			'uri'      => UI_RESOURCE_URI,
 			'mimeType' => UI_RESOURCE_MIME,
 			'text'     => file_get_contents( $file ),
+			'_meta'    => ui_resource_meta(),
 		),
 	);
 }

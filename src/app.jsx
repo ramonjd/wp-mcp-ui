@@ -50,7 +50,7 @@ function App() {
 
 	const { app, isConnected, error } = useApp( {
 		appInfo: { name: 'wordpress-color-palette', version: '0.1.0' },
-		capabilities: {},
+		capabilities: { availableDisplayModes: [ 'inline' ] },
 		onAppCreated: ( created ) => {
 			created.ontoolresult = ( result ) => {
 				const next = result?.structuredContent?.palette;
