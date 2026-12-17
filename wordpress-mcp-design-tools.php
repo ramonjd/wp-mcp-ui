@@ -19,3 +19,5 @@ defined( 'ABSPATH' ) || exit;
 
 define( 'WP_MCP_DESIGN_TOOLS_VERSION', '0.1.0' );
 define( 'WP_MCP_DESIGN_TOOLS_DIR', plugin_dir_path( __FILE__ ) );
+
+require_once WP_MCP_DESIGN_TOOLS_DIR . 'includes/abilities.php';
