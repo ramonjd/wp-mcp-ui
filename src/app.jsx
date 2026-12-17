@@ -1,16 +1,45 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useApp } from '@modelcontextprotocol/ext-apps/react';
-import { Button, ColorPalette, ColorPicker, TextControl } from '@wordpress/components';
+import { Button, ColorPalette, ColorPicker } from '@wordpress/components';
+import { InputControl, Notice, Spinner, Stack, Text } from '@wordpress/ui';
+import '@wordpress/theme/design-tokens.css';
 import '@wordpress/components/build-style/style.css';
 
 const UPDATE_TOOL = 'design-update-color-palette';
-const EDITABLE_ORIGINS = [ 'theme', 'custom' ];
+const ORIGINS = [
+	{ key: 'theme', label: 'Theme colours' },
+	{ key: 'custom', label: 'Custom colours' },
+];
 
 function describe( palette ) {
-	return EDITABLE_ORIGINS.flatMap( ( origin ) =>
-		( palette[ origin ] || [] ).map( ( c ) => `${ c.name } (${ origin }, slug ${ c.slug }): ${ c.color }` )
+	return ORIGINS.flatMap( ( { key } ) =>
+		( palette[ key ] || [] ).map( ( c ) => `${ c.name } (${ key }, slug ${ c.slug }): ${ c.color }` )
 	).join( '; ' );
+}
+
+function Status( { status } ) {
+	if ( status.kind === 'saving' ) {
+		return (
+			<Stack direction="row" gap="sm" align="center">
+				<Spinner />
+				<Text variant="body-sm">Saving…</Text>
+			</Stack>
+		);
+	}
+	const text = {
+		saved: 'Saved. A Global Styles revision was created.',
+		sent: 'Message sent.',
+		error: status.message,
+	}[ status.kind ];
+	if ( ! text ) {
+		return null;
+	}
+	return (
+		<Notice.Root intent={ status.kind === 'error' ? 'error' : 'success' }>
+			<Notice.Description>{ text }</Notice.Description>
+		</Notice.Root>
+	);
 }
 
 function App() {
@@ -34,10 +63,19 @@ function App() {
 	} );
 
 	if ( error ) {
-		return <p className="wpmcp-status is-error">Could not connect to the host: { error.message }</p>;
+		return (
+			<Notice.Root intent="error">
+				<Notice.Description>Could not connect to the host: { error.message }</Notice.Description>
+			</Notice.Root>
+		);
 	}
 	if ( ! isConnected || ! palette ) {
-		return <p className="wpmcp-status">Loading palette…</p>;
+		return (
+			<Stack direction="row" gap="sm" align="center" style={ { padding: 'var(--wpds-dimension-padding-lg)' } }>
+				<Spinner />
+				<Text variant="body-sm">Loading palette…</Text>
+			</Stack>
+		);
 	}
 
 	const current = selected ? ( palette[ selected.origin ] || [] ).find( ( c ) => c.slug === selected.slug ) : null;
@@ -82,7 +120,7 @@ function App() {
 		}
 	};
 
-	const tellClaude = async () => {
+	const tellAssistant = async () => {
 		const res = await app.sendMessage( {
 			role: 'user',
 			content: [ { type: 'text', text: `I updated the site colours. They are now: ${ describe( palette ) }. Use these when you talk about the design.` } ],
@@ -91,44 +129,40 @@ function App() {
 	};
 
 	return (
-		<div className="wpmcp-app">
-			{ EDITABLE_ORIGINS.map( ( origin ) => (
-				<section className="wpmcp-origin" key={ origin }>
-					<h2>{ origin === 'theme' ? 'Theme colours' : 'Custom colours' }</h2>
+		<Stack direction="column" gap="lg" style={ { padding: 'var(--wpds-dimension-padding-lg)', maxWidth: 560 } }>
+			{ ORIGINS.map( ( { key, label } ) => (
+				<Stack direction="column" gap="sm" key={ key } render={ <section /> }>
+					<Text variant="heading-sm" render={ <h2 /> }>{ label }</Text>
 					<ColorPalette
-						colors={ palette[ origin ] || [] }
-						value={ selected?.origin === origin ? current?.color : undefined }
-						selectedSlug={ selected?.origin === origin ? selected.slug : undefined }
-						onChange={ ( color, index, slug ) => slug && setSelected( { origin, slug } ) }
+						colors={ palette[ key ] || [] }
+						value={ selected?.origin === key ? current?.color : undefined }
+						selectedSlug={ selected?.origin === key ? selected.slug : undefined }
+						onChange={ ( color, index, slug ) => slug && setSelected( { origin: key, slug } ) }
 						disableCustomColors
 						clearable={ false }
 						presentation="toggle-buttons"
-						aria-label={ `${ origin } colours` }
+						aria-label={ label }
 					/>
-				</section>
+				</Stack>
 			) ) }
 
 			{ current && (
-				<section className="wpmcp-editor">
-					<TextControl label="Name" value={ current.name } onChange={ ( name ) => updateCurrent( { name } ) } __nextHasNoMarginBottom __next40pxDefaultSize />
+				<Stack direction="column" gap="sm" render={ <section /> }>
+					<InputControl label="Name" value={ current.name } onValueChange={ ( name ) => updateCurrent( { name } ) } />
 					<ColorPicker color={ current.color } onChange={ ( color ) => updateCurrent( { color } ) } enableAlpha />
-				</section>
+				</Stack>
 			) }
 
-			<div className="wpmcp-actions">
-				<Button variant="primary" onClick={ save } disabled={ ! dirty || status.kind === 'saving' } isBusy={ status.kind === 'saving' } __next40pxDefaultSize>
+			<Stack direction="row" gap="sm" align="center" wrap="wrap">
+				<Button variant="primary" onClick={ save } disabled={ ! dirty || status.kind === 'saving' } isBusy={ status.kind === 'saving' } accessibleWhenDisabled __next40pxDefaultSize>
 					Save to WordPress
 				</Button>
 				<Button variant="secondary" onClick={ addCustom } __next40pxDefaultSize>Add custom colour</Button>
-				<Button variant="tertiary" onClick={ tellClaude } disabled={ dirty } __next40pxDefaultSize>Tell the assistant</Button>
-				<span className={ `wpmcp-status${ status.kind === 'error' ? ' is-error' : '' }` }>
-					{ status.kind === 'saving' && 'Saving…' }
-					{ status.kind === 'saved' && 'Saved. A Global Styles revision was created.' }
-					{ status.kind === 'sent' && 'Message sent.' }
-					{ status.kind === 'error' && status.message }
-				</span>
-			</div>
-		</div>
+				<Button variant="tertiary" onClick={ tellAssistant } disabled={ dirty } accessibleWhenDisabled __next40pxDefaultSize>Tell the assistant</Button>
+			</Stack>
+
+			<Status status={ status } />
+		</Stack>
 	);
 }
 

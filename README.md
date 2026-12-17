@@ -62,6 +62,8 @@ Three abilities in a `design` category, all on the adapter's default server:
 | `design/update-color-palette` | tool `design-update-color-palette` | Writes the theme and custom palette entries into the user Global Styles post, as the Site Editor does. Other settings are left alone. Needs `edit_theme_options`. Hex colours only. |
 | `design/color-palette-ui` | resource `ui://wordpress/color-palette.html` | Serves the built HTML with MIME type `text/html;profile=mcp-app`. |
 
+The editor is built from WordPress Design System packages only: `ColorPalette`, `ColorPicker` and `Button` from `@wordpress/components`, layout, headings, the name field, notices and the spinner from `@wordpress/ui`, and the `--wpds-*` design tokens from `@wordpress/theme`. There is no custom CSS beyond the page root's font and colours, set from tokens.
+
 The editor shows the theme and custom colours as swatches. Pick one, change it with the colour picker, add custom colours, then "Save to WordPress" calls the update tool through the MCP bridge. After a save it calls `updateModelContext` with the new colours. "Tell the assistant" sends a chat message with them.
 
 ## Try it without a chat host
