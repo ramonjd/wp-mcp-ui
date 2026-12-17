@@ -16,9 +16,15 @@
     "env:stop": "wp-env stop",
     "env:destroy": "wp-env destroy",
     "env:logs": "wp-env logs",
-    "wp": "wp-env run cli wp"
+    "wp": "wp-env run cli wp",
+    "build": "node scripts/build.mjs"
   },
   "devDependencies": {
-    "@wordpress/env": "^12.4.1"
+    "@modelcontextprotocol/ext-apps": "^2.2.0",
+    "@wordpress/components": "^45.2.1",
+    "@wordpress/env": "^12.4.1",
+    "esbuild": "^0.28.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
   }
 }
