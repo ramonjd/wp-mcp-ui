@@ -1,0 +1,24 @@
+{
+  "name": "wordpress-mcp-design-tools",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WordPress plugin that shows Gutenberg design controls inside an MCP chat host through MCP Apps.",
+  "license": "GPL-2.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ramonjd/wp-mcp-ui.git"
+  },
+  "engines": {
+    "node": ">=24.18.0"
+  },
+  "scripts": {
+    "env:start": "wp-env start",
+    "env:stop": "wp-env stop",
+    "env:destroy": "wp-env destroy",
+    "env:logs": "wp-env logs",
+    "wp": "wp-env run cli wp"
+  },
+  "devDependencies": {
+    "@wordpress/env": "^12.4.1"
+  }
+}
