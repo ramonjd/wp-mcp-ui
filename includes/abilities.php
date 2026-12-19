@@ -251,8 +251,12 @@ function register_abilities(): void {
 						'description' => 'The current value at the path, if any.',
 					),
 					'settings' => array( 'type' => 'object' ),
+					'styles'   => array(
+						'type'        => 'object',
+						'description' => 'Merged theme.json styles, so the picker can preview each option in place.',
+					),
 				),
-				'required'             => array( 'path', 'label', 'options', 'settings' ),
+				'required'             => array( 'path', 'label', 'options', 'settings', 'styles' ),
 				'additionalProperties' => false,
 			),
 			'execute_callback'      => __NAMESPACE__ . '\propose_design_options',
@@ -589,12 +593,14 @@ function update_design( $input ) {
 function propose_design_options( $input ) {
 	$path   = explode( '.', $input['path'] );
 	$merged = \WP_Theme_JSON_Resolver::get_merged_data()->get_raw_data();
+	$design = get_design();
 	return array(
 		'path'     => $input['path'],
 		'label'    => $input['label'],
 		'options'  => $input['options'],
 		'current'  => tree_get( $merged, $path ),
-		'settings' => read_presets( $merged['settings'] ?? array() ),
+		'settings' => $design['settings'],
+		'styles'   => $design['styles'],
 	);
 }
 
