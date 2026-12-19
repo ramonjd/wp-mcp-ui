@@ -190,7 +190,7 @@ function register_abilities(): void {
 	$edit_output                        = design_schema();
 	$edit_output['properties']['scope'] = array(
 		'type'        => 'object',
-		'description' => 'The section or paths the editor was opened with.',
+		'description' => 'The section, paths and together flag the editor was opened with.',
 	);
 	$edit_output['required'][]          = 'scope';
 
@@ -199,7 +199,7 @@ function register_abilities(): void {
 		array(
 			'label'                 => __( 'Edit design', 'wordpress-mcp-design-tools' ),
 			'description'           => __(
-				'Shows the user an inline editor with only the design controls they asked about, so they can set the values themselves. Changes nothing on its own; the user saves from the editor. WHEN TO USE: the user wants to change something themselves ("let me pick the button colour", "I want to choose the background image"), or asks how to change an area without asking for a change ("show me how I can change my site colours"). Also when you asked whether they want to choose or have you choose, and they want to choose. Pass section for an area (colours, typography, headings, buttons, links, background; colours includes every colour on the site) and paths for the properties they named. WHEN NOT TO USE: the user gave the exact value (call design/update-design), wants you to choose (call design/propose-design-options), or wants to see the whole design (call design/get-design). Returns the same design data as design/get-design plus the scope it was opened with.',
+				'Shows the user an inline editor with only the design controls they asked about, so they can set the values themselves. Changes nothing on its own; the user saves from the editor. WHEN TO USE: the user wants to change something themselves ("let me pick the button colour", "I want to choose the background image"), or asks how to change an area without asking for a change ("show me how I can change my site colours"). Also when you asked whether they want to choose or have you choose, and they want to choose. Pass section for an area (colours, typography, headings, buttons, links, background; colours includes every colour on the site) and paths for the properties they named. When they want one value for several properties ("I want the background and the buttons in the same colour, and I will pick it"), pass those paths with together: true to show a single control. WHEN NOT TO USE: the user gave the exact value (call design/update-design), wants you to choose (call design/propose-design-options), or wants to see the whole design (call design/get-design). Returns the same design data as design/get-design plus the scope it was opened with.',
 				'wordpress-mcp-design-tools'
 			),
 			'category'              => 'design',
@@ -220,6 +220,10 @@ function register_abilities(): void {
 							'type' => 'string',
 							'enum' => array_keys( PROPERTIES ),
 						),
+					),
+					'together' => array(
+						'type'        => 'boolean',
+						'description' => 'Show one control for all the paths and write its value to each of them, for example one colour for the site background and the button background. The paths must take the same kind of value.',
 					),
 				),
 				'additionalProperties' => false,
@@ -725,7 +729,7 @@ function edit_design( $input ) {
 	if ( empty( $input['section'] ) && empty( $input['paths'] ) ) {
 		return new \WP_Error( 'no_scope', __( 'Pass a section or a list of paths to edit.', 'wordpress-mcp-design-tools' ) );
 	}
-	return get_design() + array( 'scope' => (object) array_intersect_key( $input, array_flip( array( 'section', 'paths' ) ) ) );
+	return get_design() + array( 'scope' => (object) array_intersect_key( $input, array_flip( array( 'section', 'paths', 'together' ) ) ) );
 }
 
 function list_media(): array {

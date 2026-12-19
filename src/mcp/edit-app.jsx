@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button } from '@wordpress/components';
 import { Stack, Text } from '@wordpress/ui';
-import { PROPERTIES, PropertyRow, SECTIONS, describePatch, isEmptyPatch } from '../controls';
+import { PROPERTIES, PropertyRow, SECTIONS, describePatch, getAt, isEmptyPatch, setAt } from '../controls';
 import { Frame, Loading, Status, TOOLS, callTool, tellModel, useHost } from './host';
 
 const inSection = ( property, section ) => property.section === section || !! property.alsoIn?.includes( section );
@@ -43,6 +43,20 @@ function App() {
 		),
 	} ) ).filter( ( g ) => g.properties.length );
 
+	// together: one control whose value is written to every path, saved as one patch.
+	// Only when every path takes the same kind of value; otherwise each gets its own.
+	const linked = PROPERTIES.filter( ( p ) => design.scope.paths?.includes( p.path ) );
+	const shared = design.scope.together && linked.length > 1 && linked.every( ( p ) => p.kind === linked[ 0 ].kind );
+	const owner = ( p ) => ( [ 'colors', 'typography' ].includes( p.section ) ? 'Site' : SECTIONS.find( ( h ) => h.key === p.section ).label );
+	const sharedProperty = shared && {
+		...linked[ 0 ],
+		label: linked.map( ( p ) => `${ owner( p ) } ${ p.label.toLowerCase() }` ).join( ', ' ),
+	};
+	const setShared = ( next ) => {
+		const value = getAt( next, linked[ 0 ].path.split( '.' ) );
+		setPatch( linked.slice( 1 ).reduce( ( out, p ) => setAt( out, p.path.split( '.' ), value ), next ) );
+	};
+
 	const save = async () => {
 		setStatus( { kind: 'saving' } );
 		try {
@@ -60,7 +74,10 @@ function App() {
 	const dirty = ! isEmptyPatch( patch );
 	return (
 		<Frame>
-			{ groups.map( ( g ) => (
+			{ shared && (
+				<PropertyRow property={ sharedProperty } design={ design } patch={ patch } onChange={ setShared } media={ media } />
+			) }
+			{ ! shared && groups.map( ( g ) => (
 				<Stack key={ g.key } direction="column" gap="lg" render={ <section /> }>
 					<Text variant="heading-sm" render={ <h2 /> }>{ g.label }</Text>
 					{ g.properties.map( ( property ) => (
