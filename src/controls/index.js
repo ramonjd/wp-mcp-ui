@@ -2,6 +2,8 @@
 // theme.json tree (an MCP App, the Style Book, a settings screen) can use them.
 export { default as ValueControl } from './ValueControl';
 export { default as ElementStylesEditor } from './ElementStylesEditor';
+export { default as PropertyRow } from './PropertyRow';
+export { PROPERTIES, SECTIONS } from './properties';
 export { default as DesignSnapshot, Sample } from './DesignSnapshot';
 export { default as OptionPicker } from './OptionPicker';
 export { default as PaletteEditor, describePalette } from './PaletteEditor';

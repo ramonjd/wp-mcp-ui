@@ -31,6 +31,43 @@ const UI_RESOURCES = array(
 		'file'  => 'color-palette.html',
 		'label' => 'Colour palette editor',
 	),
+	'design/edit-design-ui'   => array(
+		'uri'   => 'ui://wordpress/edit-design.html',
+		'file'  => 'edit-design.html',
+		'label' => 'Design property editor',
+	),
+);
+
+/**
+ * The paths design/edit-design can open, each with its section.
+ * src/controls/properties.js holds the same list with labels and control kinds; change both together.
+ */
+const PROPERTIES = array(
+	'styles.color.text'                                  => 'colors',
+	'styles.color.background'                            => 'colors',
+	'styles.typography.fontFamily'                       => 'typography',
+	'styles.typography.fontSize'                         => 'typography',
+	'styles.typography.fontWeight'                       => 'typography',
+	'styles.typography.lineHeight'                       => 'typography',
+	'styles.typography.letterSpacing'                    => 'typography',
+	'styles.typography.textTransform'                    => 'typography',
+	'styles.elements.heading.color.text'                 => 'headings',
+	'styles.elements.heading.typography.fontFamily'      => 'headings',
+	'styles.elements.heading.typography.fontSize'        => 'headings',
+	'styles.elements.heading.typography.fontWeight'      => 'headings',
+	'styles.elements.heading.typography.lineHeight'      => 'headings',
+	'styles.elements.heading.typography.letterSpacing'   => 'headings',
+	'styles.elements.heading.typography.textTransform'   => 'headings',
+	'styles.elements.button.color.text'                  => 'buttons',
+	'styles.elements.button.color.background'            => 'buttons',
+	'styles.elements.button.typography.fontFamily'       => 'buttons',
+	'styles.elements.button.typography.fontSize'         => 'buttons',
+	'styles.elements.button.typography.fontWeight'       => 'buttons',
+	'styles.elements.button.typography.letterSpacing'    => 'buttons',
+	'styles.elements.button.typography.textTransform'    => 'buttons',
+	'styles.elements.button.border.radius'               => 'buttons',
+	'styles.elements.link.color.text'                    => 'links',
+	'styles.elements.link.typography.textDecoration'     => 'links',
 );
 
 /**
@@ -144,6 +181,59 @@ function register_abilities(): void {
 				),
 				'mcp'         => array(
 					'_meta' => array( 'ui' => array( 'resourceUri' => UI_RESOURCES['design/design-ui']['uri'] ) ),
+				),
+			),
+		)
+	);
+
+	$edit_output                        = design_schema();
+	$edit_output['properties']['scope'] = array(
+		'type'        => 'object',
+		'description' => 'The section or paths the editor was opened with.',
+	);
+	$edit_output['required'][]          = 'scope';
+
+	wp_register_ability(
+		'design/edit-design',
+		array(
+			'label'                 => __( 'Edit design', 'wordpress-mcp-design-tools' ),
+			'description'           => __(
+				'Shows the user an inline editor with only the design controls they asked about, so they can change the values themselves. Pass a section (all the controls for colours, typography, headings, buttons or links) or a list of paths (exactly those controls). Changes nothing on its own; the user saves from the editor. Returns the same design data as design/get-design plus the scope it was opened with.',
+				'wordpress-mcp-design-tools'
+			),
+			'category'              => 'design',
+			'input_schema'          => array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'section' => array(
+						'type'        => 'string',
+						'description' => 'Open every control in this section.',
+						'enum'        => array_values( array_unique( PROPERTIES ) ),
+					),
+					'paths'   => array(
+						'type'        => 'array',
+						'description' => 'Open exactly these controls, as theme.json dot paths.',
+						'minItems'    => 1,
+						'uniqueItems' => true,
+						'items'       => array(
+							'type' => 'string',
+							'enum' => array_keys( PROPERTIES ),
+						),
+					),
+				),
+				'additionalProperties' => false,
+			),
+			'output_schema'         => $edit_output,
+			'execute_callback'      => __NAMESPACE__ . '\edit_design',
+			'required_capabilities' => array( 'edit_theme_options' ),
+			'meta'                  => array(
+				'annotations' => array(
+					'readonly'    => true,
+					'destructive' => false,
+					'idempotent'  => true,
+				),
+				'mcp'         => array(
+					'_meta' => array( 'ui' => array( 'resourceUri' => UI_RESOURCES['design/edit-design-ui']['uri'] ) ),
 				),
 			),
 		)
@@ -401,6 +491,7 @@ function add_to_default_server( $config ) {
 		$config['tools'] ?? array(),
 		array(
 			'design/get-design',
+			'design/edit-design',
 			'design/update-design',
 			'design/propose-design-options',
 			'design/revert-design',
@@ -588,6 +679,14 @@ function update_design( $input ) {
 	$config = merge_patch( read_user_config( $post ), array_intersect_key( $input, array_flip( array( 'styles', 'settings' ) ) ) );
 	$saved  = write_user_config( $post, $config );
 	return is_wp_error( $saved ) ? $saved : get_design();
+}
+
+function edit_design( $input ) {
+	$input = is_array( $input ) ? $input : array();
+	if ( empty( $input['section'] ) && empty( $input['paths'] ) ) {
+		return new \WP_Error( 'no_scope', __( 'Pass a section or a list of paths to edit.', 'wordpress-mcp-design-tools' ) );
+	}
+	return get_design() + array( 'scope' => (object) array_intersect_key( $input, array_flip( array( 'section', 'paths' ) ) ) );
 }
 
 function propose_design_options( $input ) {

@@ -6,6 +6,7 @@
 //   ?view=design            resource ui://wordpress/design.html, opened by design-get-design (default)
 //   ?view=palette           resource ui://wordpress/color-palette.html, opened by design-get-color-palette
 //   ?view=picker&args=JSON  resource ui://wordpress/design-picker.html, opened by design-propose-design-options with args
+//   ?view=edit&args=JSON    resource ui://wordpress/edit-design.html, opened by design-edit-design with args
 import { AppBridge, PostMessageTransport } from '@modelcontextprotocol/ext-apps/app-bridge';
 
 const ENDPOINT = '/wp-json/mcp/mcp-adapter-default-server';
@@ -13,6 +14,7 @@ const VIEWS = {
 	design: { uri: 'ui://wordpress/design.html', tool: 'design-get-design' },
 	palette: { uri: 'ui://wordpress/color-palette.html', tool: 'design-get-color-palette' },
 	picker: { uri: 'ui://wordpress/design-picker.html', tool: 'design-propose-design-options' },
+	edit: { uri: 'ui://wordpress/edit-design.html', tool: 'design-edit-design' },
 };
 const SAMPLE_PICKER_ARGS = {
 	path: 'styles.elements.button.color.background',
@@ -52,6 +54,9 @@ async function main() {
 	let args = {};
 	if ( view === VIEWS.picker ) {
 		args = params.get( 'args' ) ? JSON.parse( params.get( 'args' ) ) : SAMPLE_PICKER_ARGS;
+	}
+	if ( view === VIEWS.edit ) {
+		args = params.get( 'args' ) ? JSON.parse( params.get( 'args' ) ) : { section: 'colors' };
 	}
 	document.title = `Dev host: ${ view.tool }`;
 

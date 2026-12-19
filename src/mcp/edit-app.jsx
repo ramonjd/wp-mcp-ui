@@ -1,0 +1,67 @@
+// The property editor: opened by design/edit-design with a section or a list of
+// paths, it shows only those controls and saves through design/update-design.
+import { useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { Button } from '@wordpress/components';
+import { Stack, Text } from '@wordpress/ui';
+import { PROPERTIES, PropertyRow, SECTIONS, describePatch, isEmptyPatch } from '../controls';
+import { Frame, Loading, Status, TOOLS, callTool, tellModel, useHost } from './host';
+
+function App() {
+	const [ design, setDesign ] = useState( null );
+	const [ patch, setPatch ] = useState( {} );
+	const [ status, setStatus ] = useState( { kind: 'idle' } );
+	const { app, isConnected, error } = useHost( 'wordpress-edit-design', ( next ) => {
+		setDesign( next );
+		setPatch( {} );
+	} );
+
+	if ( error || ! isConnected || ! design ) {
+		return <Loading error={ error } text="Loading the design…" />;
+	}
+
+	const { section, paths = [] } = design.scope;
+	const groups = SECTIONS.map( ( s ) => ( {
+		...s,
+		properties: PROPERTIES.filter( ( p ) => p.section === s.key && ( p.section === section || paths.includes( p.path ) ) ),
+	} ) ).filter( ( g ) => g.properties.length );
+
+	const save = async () => {
+		setStatus( { kind: 'saving' } );
+		try {
+			const lines = describePatch( patch );
+			const next = await callTool( app, TOOLS.updateDesign, patch );
+			setDesign( { ...next, scope: design.scope } );
+			setPatch( {} );
+			setStatus( { kind: 'saved', message: 'Saved. A Global Styles revision was created.' } );
+			await tellModel( app, `The user saved these design changes in the editor view:\n${ lines.join( '\n' ) }`, { changes: lines } );
+		} catch ( e ) {
+			setStatus( { kind: 'error', message: e.message } );
+		}
+	};
+
+	const dirty = ! isEmptyPatch( patch );
+	return (
+		<Frame>
+			{ groups.map( ( g ) => (
+				<Stack key={ g.key } direction="column" gap="lg" render={ <section /> }>
+					<Text variant="heading-sm" render={ <h2 /> }>{ g.label }</Text>
+					{ g.properties.map( ( property ) => (
+						<PropertyRow key={ property.path } property={ property } design={ design } patch={ patch } onChange={ setPatch } />
+					) ) }
+				</Stack>
+			) ) }
+			<Stack direction="row" gap="sm" align="center" wrap="wrap">
+				<Button variant="primary" onClick={ save } disabled={ ! dirty || status.kind === 'saving' } isBusy={ status.kind === 'saving' } accessibleWhenDisabled __next40pxDefaultSize>
+					Save to WordPress
+				</Button>
+				<Button variant="secondary" onClick={ () => setPatch( {} ) } disabled={ ! dirty } accessibleWhenDisabled __next40pxDefaultSize>
+					Discard changes
+				</Button>
+			</Stack>
+			<Status status={ status } />
+		</Frame>
+	);
+}
+
+createRoot( document.getElementById( 'root' ) ).render( <App /> );

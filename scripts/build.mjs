@@ -35,4 +35,5 @@ async function bundleIntoHtml( entry, template, out, title ) {
 await bundleIntoHtml( 'src/mcp/design-app.jsx', 'src/index.html', 'build/design.html', 'Design' );
 await bundleIntoHtml( 'src/mcp/picker-app.jsx', 'src/index.html', 'build/design-picker.html', 'Design options' );
 await bundleIntoHtml( 'src/mcp/palette-app.jsx', 'src/index.html', 'build/color-palette.html', 'Colour palette' );
+await bundleIntoHtml( 'src/mcp/edit-app.jsx', 'src/index.html', 'build/edit-design.html', 'Edit design' );
 await bundleIntoHtml( 'src/dev-host.js', 'src/dev-host.html', 'build/dev-host.html', 'Dev host' );
