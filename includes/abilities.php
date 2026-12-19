@@ -73,13 +73,17 @@ const PROPERTIES = array(
 
 /**
  * MCP Apps hints shared by every UI resource. Inline only keeps the view in
- * the conversation instead of a side panel.
+ * the conversation instead of a side panel. Hosts block images from any origin
+ * not listed in resourceDomains, so the uploads origin is listed for media thumbnails.
  */
 function ui_meta(): array {
+	$uploads = wp_parse_url( wp_get_upload_dir()['baseurl'] );
+	$origin  = $uploads['scheme'] . '://' . $uploads['host'] . ( isset( $uploads['port'] ) ? ':' . $uploads['port'] : '' );
 	return array(
 		'ui' => array(
 			'availableDisplayModes' => array( 'inline' ),
 			'prefersBorder'         => true,
+			'csp'                   => array( 'resourceDomains' => array( $origin ) ),
 		),
 	);
 }
