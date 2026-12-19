@@ -7,7 +7,8 @@ import { Stack, Text } from '@wordpress/ui';
 import { PROPERTIES, PropertyRow, SECTIONS, describePatch, isEmptyPatch } from '../controls';
 import { Frame, Loading, Status, TOOLS, callTool, tellModel, useHost } from './host';
 
-const inScope = ( property, { section, paths = [] } ) => property.section === section || paths.includes( property.path );
+const inSection = ( property, section ) => property.section === section || !! property.alsoIn?.includes( section );
+const inScope = ( property, { section, paths = [] } ) => inSection( property, section ) || paths.includes( property.path );
 
 function App() {
 	const [ design, setDesign ] = useState( null );
@@ -32,9 +33,14 @@ function App() {
 		return <Loading error={ error } text="Loading the design…" />;
 	}
 
+	// A property shown outside its own section is named after it: "Buttons: background colour".
+	const { section } = design.scope;
+	const groupOf = ( p ) => ( section && inSection( p, section ) ? section : p.section );
 	const groups = SECTIONS.map( ( s ) => ( {
 		...s,
-		properties: PROPERTIES.filter( ( p ) => p.section === s.key && inScope( p, design.scope ) ),
+		properties: PROPERTIES.filter( ( p ) => inScope( p, design.scope ) && groupOf( p ) === s.key ).map( ( p ) =>
+			p.section === s.key ? p : { ...p, label: `${ SECTIONS.find( ( h ) => h.key === p.section ).label }: ${ p.label.toLowerCase() }` }
+		),
 	} ) ).filter( ( g ) => g.properties.length );
 
 	const save = async () => {
