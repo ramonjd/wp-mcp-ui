@@ -1,8 +1,13 @@
 # WordPress MCP Design Tools
 
-Proof of concept. A WordPress plugin that lets an MCP host such as Claude Desktop show a Gutenberg colour-palette editor inside the chat, using the [MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps) standard. WordPress stays the only store of state. The MCP server is WordPress itself, through the official [MCP Adapter](https://github.com/WordPress/mcp-adapter).
+Proof of concept. A WordPress plugin that lets an MCP host such as Claude Desktop read and change a site's design (Global Styles, in theme.json shape) through tools, and show Gutenberg design controls inside the chat using the [MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps) standard. WordPress stays the only store of state. The MCP server is WordPress itself, through the official [MCP Adapter](https://github.com/WordPress/mcp-adapter).
 
-The plan, the verified facts and the open questions are in [docs/brief.md](docs/brief.md).
+Two questions drive it:
+
+1. Can the same design controls serve a chat host and WordPress itself (the Style Book, a settings screen)? The controls in `src/controls/` take theme.json data as props and know nothing about MCP.
+2. When should an agent act on its own and when should it show the user options? The plugin offers both tools and leaves the choice to the tool descriptions. [docs/routing.md](docs/routing.md) is the log for that experiment.
+
+The original plan and the first findings are in [docs/brief.md](docs/brief.md).
 
 ## Requirements
 
@@ -19,7 +24,7 @@ npm run build
 npm run env:start
 ```
 
-`npm run build` bundles the colour editor into `build/color-palette.html`, one file holding React, the `@wordpress/components` controls and the MCP Apps client. Run it again after changing anything under `src/`. The site runs at http://localhost:8898 (user `admin`, password `password`). Both the adapter and this plugin are activated on start. wp-env names the plugin folder after the checkout directory, so `wp plugin list` shows that name rather than `wordpress-mcp-design-tools`.
+`npm run build` bundles each view into one HTML file under `build/`, holding React, the WordPress Design System packages and the MCP Apps client. Run it again after changing anything under `src/`. The site runs at http://localhost:8898 (user `admin`, password `password`). Both the adapter and this plugin are activated on start. wp-env names the plugin folder after the checkout directory, so `wp plugin list` shows that name rather than `wordpress-mcp-design-tools`.
 
 Run WP-CLI inside the site with `npm run wp -- <command>`, for example:
 
@@ -48,59 +53,76 @@ docker ps --format '{{.Names}}' | grep cli
 }
 ```
 
-Checked on 2026-12-17 by piping `initialize` and `tools/list` requests into both `docker exec -i <cli> wp mcp-adapter serve --user=admin` and `npm run -s wp -- mcp-adapter serve --user=admin`. Both wrote only JSON-RPC lines to stdout. The adapter's own log lines and wp-env's progress lines go to stderr.
+Only JSON-RPC goes to stdout; the adapter's log lines and wp-env's progress lines go to stderr. After changing an ability, use Developer > Reload MCP Configuration in Claude Desktop, or quit and reopen it.
 
-The adapter also serves Streamable HTTP at `http://localhost:8898/wp-json/mcp/mcp-adapter-default-server`, authenticated with an Application Password. Not tried here yet.
+The adapter also serves Streamable HTTP at `http://localhost:8898/wp-json/mcp/mcp-adapter-default-server`. It accepts an Application Password as HTTP Basic auth, returns 401 without one, issues an `Mcp-Session-Id` on `initialize` and rejects later requests that do not send it back. Claude Desktop cannot reach a localhost HTTP server, so the stdio route above is the one that works.
 
 ## What the plugin adds
 
-Three abilities in a `design` category, all on the adapter's default server:
+Six tools and three UI resources in a `design` category, all on the adapter's default server. Ability names use `/`; the adapter turns that into `-` for MCP names.
 
-| Ability | MCP name | What it does |
-|---|---|---|
-| `design/get-color-palette` | tool `design-get-color-palette` | Returns the palette grouped by origin (default, theme, custom) plus what the user has saved in Global Styles. Carries `_meta.ui.resourceUri`, so a host that supports MCP Apps renders the editor instead of plain text. |
-| `design/update-color-palette` | tool `design-update-color-palette` | Writes the theme and custom palette entries into the user Global Styles post, as the Site Editor does. Other settings are left alone. Needs `edit_theme_options`. Hex colours only. |
-| `design/color-palette-ui` | resource `ui://wordpress/color-palette.html` | Serves the built HTML with MIME type `text/html;profile=mcp-app`. |
+| Ability | What it does |
+|---|---|
+| `design/get-design` | Returns the merged design: presets by origin (colour palette, font families, font sizes, spacing sizes), root and element styles, and the user's own overrides. Opens the design view. |
+| `design/update-design` | Applies a theme.json patch to the user Global Styles. Maps merge, lists replace, `null` removes an override. Its description says when to act directly and when to propose instead. |
+| `design/propose-design-options` | Takes a theme.json path and two to four candidate values. Opens the picker view; saves nothing until the user applies one. |
+| `design/revert-design` | Restores the previous Global Styles revision. The restore is a revision too, so a second call redoes the change. |
+| `design/get-color-palette` | Returns the palette by origin plus the user's saved entries. Opens the palette view. |
+| `design/update-color-palette` | Replaces the theme and custom palette entries. Hex colours only. |
+| `design/design-ui`, `design/design-picker-ui`, `design/color-palette-ui` | Serve the built views as `ui://wordpress/*.html` resources with MIME type `text/html;profile=mcp-app`, inline display, with a border. |
 
-The editor is built from WordPress Design System packages only: `ColorPalette`, `ColorPicker` and `Button` from `@wordpress/components`, layout, headings, the name field, notices and the spinner from `@wordpress/ui`, and the `--wpds-*` design tokens from `@wordpress/theme`. There is no custom CSS beyond the page root's font and colours, set from tokens.
+Writes go through core's `WP_Theme_JSON::remove_insecure_properties`, the sanitiser core's `wp_filter_global_styles_post` applies when a Global Styles post is saved, and need `edit_theme_options`. Every save creates a Global Styles revision.
 
-The editor shows the theme and custom colours as swatches. Pick one, change it with the colour picker, add custom colours, then "Save to WordPress" calls the update tool through the MCP bridge. After a save it calls `updateModelContext` with the new colours. "Tell the assistant" sends a chat message with them.
+## The views
+
+Three MCP App views, built from WordPress Design System packages only: controls from `@wordpress/components`, layout, text, tabs, notices, radio and select from `@wordpress/ui`, and the `--wpds-*` tokens from `@wordpress/theme`.
+
+- **Design** (`build/design.html`). Overview tab: a sample heading, paragraph, link and button rendered from the merged styles, then the palette, fonts, font sizes and spacing scale. Styles tab: site, headings (with a per-level selector), buttons and links, each property shown with its merged value, a "Changed from theme" badge and a Reset when the user has overridden it. Palette tab: the palette editor. Changes collect into one patch; "Save to WordPress" sends it to `design-update-design` and tells the model what changed. "Undo last save" calls `design-revert-design`.
+- **Design options** (`build/design-picker.html`). The candidates as swatches and a radio list with rationale, the current value, and the sample rendered with the selected candidate applied. "Apply" saves through `design-update-design`; "Undo" reverts.
+- **Colour palette** (`build/color-palette.html`). The precision editor: swatches, rename, colour picker, add custom colour. Saves through `design-update-color-palette`.
+
+Fonts the theme loads from files do not load inside the iframe, so the sample and font list fall back to system fonts of the same class.
+
+### Code layout
+
+- `includes/abilities.php`: the abilities, the theme.json read and write helpers, the resource serving.
+- `src/controls/`: React controls with no MCP knowledge. `theme-json.js` handles preset references (`var:preset|color|slug` and `var(--wp--preset--color--slug)`), the patch merge and inline styles from a theme.json node. `ValueControl` picks a component by value kind (colour, font family, font size, weight, length, number, text). `ElementStylesEditor`, `DesignSnapshot`, `OptionPicker` and `PaletteEditor` build on it.
+- `src/mcp/`: the three views. `host.jsx` is the only file that talks to the MCP host.
+- `scripts/build.mjs`: esbuild, one HTML file per view plus the dev host.
 
 ## Try it without a chat host
 
-`scripts/probe.sh` sends one JSON-RPC request to the stdio server inside the wp-env container and prints the reply:
+`scripts/probe.sh` sends one JSON-RPC request to the stdio server inside this checkout's wp-env container and prints the reply:
 
 ```sh
 scripts/probe.sh '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
-scripts/probe.sh '{"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":"ui://wordpress/color-palette.html"}}'
-scripts/probe.sh '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"design-get-color-palette","arguments":{}}}'
+scripts/probe.sh '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"design-get-design","arguments":{}}}'
+scripts/probe.sh '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"design-update-design","arguments":{"styles":{"elements":{"button":{"color":{"background":"#112233"}}}}}}}'
+scripts/probe.sh '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"design-revert-design","arguments":{}}}'
 ```
 
 ## Try it in a browser
 
-`npm run build` also produces `build/dev-host.html`, a bare MCP Apps host for a browser tab. It talks to the adapter's HTTP endpoint with your WordPress login, reads the UI resource, renders it in an iframe, and logs every message the app sends. Log in at http://localhost:8898/wp-login.php, then open:
+`npm run build` also produces `build/dev-host.html`, a bare MCP Apps host for a browser tab. It talks to the adapter's HTTP endpoint with your WordPress login, reads the UI resource, renders it in an iframe, and logs every message the view sends. Log in at http://localhost:8898/wp-login.php, then open:
 
 ```
-http://localhost:8898/wp-content/plugins/<plugin-folder>/build/dev-host.html
+http://localhost:8898/wp-content/plugins/<plugin-folder>/build/dev-host.html?view=design
 ```
 
-The plugin folder is the name of the checkout directory under wp-env. This is for development only. It uses the logged-in cookie and a REST nonce, which a real host cannot do.
+`view` is `design`, `picker` or `palette`. The picker opens with sample options for the button background; pass your own as `&args=<JSON>` with the same shape as the tool's input. The plugin folder is the name of the checkout directory under wp-env. This is for development only. It uses the logged-in cookie and a REST nonce, which a real host cannot do.
 
 ## Try it in Claude Desktop
 
-With the server configured as above, ask Claude to show the site's colours. It should call `design-get-color-palette` and render the editor inline. Change a colour, save, reload the front end at http://localhost:8898 and the new colour is in the page CSS. A new ability only shows up after Claude reconnects to the server, so restart Claude Desktop after adding one.
+With the server configured as above, ask Claude to show the site's design. It should call `design-get-design` and render the design view in the conversation. Change something, save, reload the front end at http://localhost:8898 and the new value is in the page CSS. Then work through [docs/routing.md](docs/routing.md) and record what Claude does with each prompt.
 
-## Status, 2026-12-17
+## Status, 2026-12-19
 
-Checked over stdio with `scripts/probe.sh`, not yet in a chat host:
-
-- `tools/list` shows both tools with `_meta.ui.resourceUri` and the annotations. `resources/list` shows the UI resource with the MCP Apps MIME type, and `resources/read` returns the built HTML. That answers the brief's unknown 1 for the adapter side.
-- Calling the update tool changed the theme accent, the merged palette and the front-end CSS followed, a Global Styles revision was created, and a non-hex colour was rejected by the input schema.
-- The built page is 1.1 MB: about 1,000 KB of JavaScript and 134 KB of CSS, minified, not compressed. That is the brief's unknown 6.
-- In the browser dev host, with the real adapter over HTTP: the editor renders the theme swatches, the colour picker changes Accent, "Save to WordPress" calls `design-update-color-palette` through the bridge, the front end picks up the new colour and a revision is created. After the save the app sends `ui/update-model-context`, and "Tell the assistant" sends `ui/message`.
-- The HTTP transport accepts an Application Password as HTTP Basic auth and returns 401 without one. It issues an `Mcp-Session-Id` on `initialize` and rejects later requests that do not send it back.
-
-Still to confirm in Claude Desktop: the iframe renders there, whether its `callServerTool` reaches a local stdio server, and what Claude does with `updateModelContext` and `sendMessage`.
+- Checked over stdio: all six tools list with their `_meta` and annotations, the three resources list with the inline display meta, and `resources/read` returns the built HTML.
+- Checked over stdio: `design-update-design` writes a button background and heading weight, the front-end CSS follows, a `null` removes the override, a wholly insecure value such as `url(javascript:alert(1))` is dropped, and `design-revert-design` restores the previous revision. A value with an injected second declaration (`red; background:url(...)`) passes, because core's sanitiser accepts a value when any part of it is safe. That is core behaviour, not the plugin's.
+- Checked in headless Chrome through the dev host against the real adapter over HTTP: the design view renders all three tabs, the picker applies a candidate and undoes it, the palette view renders. No console errors.
+- Checked earlier in Claude Desktop: the palette view renders inline and its save reaches WordPress through the local stdio server.
+- Bundle sizes, minified and uncompressed: design 1,273 KB, picker 819 KB, palette 1,187 KB.
+- Not yet done: the routing prompts in Claude Desktop, and the design and picker views in Claude Desktop.
 
 ## Licence
 
