@@ -16,7 +16,7 @@ const DEFAULT_ITEM = { value: '', label: 'Theme default' };
 
 const isSimpleLength = ( v ) => v === undefined || v === '' || /^-?\d*\.?\d+[a-z%]*$/.test( v );
 
-function Select( { label, value, onChange, items } ) {
+function Select( { label, hideLabelFromVision, value, onChange, items } ) {
 	const all = [ DEFAULT_ITEM, ...items ];
 	if ( value && ! all.some( ( i ) => i.value === value ) ) {
 		all.push( { value, label: value } );
@@ -24,6 +24,7 @@ function Select( { label, value, onChange, items } ) {
 	return (
 		<SelectControl
 			label={ label }
+			hideLabelFromVision={ hideLabelFromVision }
 			items={ all }
 			value={ all.find( ( i ) => i.value === ( value ?? '' ) ) ?? DEFAULT_ITEM }
 			onValueChange={ ( item ) => onChange( item?.value || undefined ) }
@@ -31,7 +32,7 @@ function Select( { label, value, onChange, items } ) {
 	);
 }
 
-export default function ValueControl( { kind, label, value, onChange, settings } ) {
+export default function ValueControl( { kind, label, hideLabelFromVision, value, onChange, settings } ) {
 	switch ( kind ) {
 		case 'color': {
 			const groups = [ 'theme', 'custom', 'default' ]
@@ -57,6 +58,7 @@ export default function ValueControl( { kind, label, value, onChange, settings }
 			return (
 				<Select
 					label={ label }
+					hideLabelFromVision={ hideLabelFromVision }
 					value={ parsePreset( value ) ? presetRef( 'font-family', parsePreset( value ).slug ) : value }
 					onChange={ onChange }
 					items={ presetList( settings, 'font-family' ).map( ( p ) => ( { value: presetRef( 'font-family', p.slug ), label: p.name } ) ) }
@@ -73,11 +75,11 @@ export default function ValueControl( { kind, label, value, onChange, settings }
 				/>
 			);
 		case 'fontWeight':
-			return <Select label={ label } value={ value } onChange={ onChange } items={ WEIGHTS.map( ( w ) => ( { value: w, label: w } ) ) } />;
+			return <Select label={ label } hideLabelFromVision={ hideLabelFromVision } value={ value } onChange={ onChange } items={ WEIGHTS.map( ( w ) => ( { value: w, label: w } ) ) } />;
 		case 'textTransform':
-			return <Select label={ label } value={ value } onChange={ onChange } items={ TRANSFORMS.map( ( w ) => ( { value: w, label: w } ) ) } />;
+			return <Select label={ label } hideLabelFromVision={ hideLabelFromVision } value={ value } onChange={ onChange } items={ TRANSFORMS.map( ( w ) => ( { value: w, label: w } ) ) } />;
 		case 'textDecoration':
-			return <Select label={ label } value={ value } onChange={ onChange } items={ DECORATIONS.map( ( w ) => ( { value: w, label: w } ) ) } />;
+			return <Select label={ label } hideLabelFromVision={ hideLabelFromVision } value={ value } onChange={ onChange } items={ DECORATIONS.map( ( w ) => ( { value: w, label: w } ) ) } />;
 		case 'number':
 			if ( value !== undefined && value !== '' && Number.isNaN( Number( value ) ) ) {
 				break;
@@ -85,6 +87,7 @@ export default function ValueControl( { kind, label, value, onChange, settings }
 			return (
 				<NumberControl
 					label={ label }
+					hideLabelFromVision={ hideLabelFromVision }
 					value={ value ?? '' }
 					onChange={ ( v ) => onChange( v === '' ? undefined : String( v ) ) }
 					step={ 0.1 }
@@ -99,6 +102,7 @@ export default function ValueControl( { kind, label, value, onChange, settings }
 			return (
 				<UnitControl
 					label={ label }
+					hideLabelFromVision={ hideLabelFromVision }
 					value={ value ?? '' }
 					onChange={ ( v ) => onChange( v || undefined ) }
 					__next40pxDefaultSize
@@ -106,5 +110,5 @@ export default function ValueControl( { kind, label, value, onChange, settings }
 			);
 	}
 	// Anything the typed controls cannot represent, such as calc(), stays editable as text.
-	return <InputControl label={ label } value={ value ?? '' } onValueChange={ ( v ) => onChange( v || undefined ) } />;
+	return <InputControl label={ label } hideLabelFromVision={ hideLabelFromVision } value={ value ?? '' } onValueChange={ ( v ) => onChange( v || undefined ) } />;
 }
