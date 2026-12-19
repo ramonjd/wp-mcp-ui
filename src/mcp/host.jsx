@@ -10,6 +10,7 @@ export const TOOLS = {
 	updateDesign: 'design-update-design',
 	revertDesign: 'design-revert-design',
 	updatePalette: 'design-update-color-palette',
+	listMedia: 'design-list-media',
 };
 
 export function useHost( name, onToolResult ) {

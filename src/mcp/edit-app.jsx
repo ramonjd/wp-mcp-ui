@@ -1,29 +1,40 @@
 // The property editor: opened by design/edit-design with a section or a list of
 // paths, it shows only those controls and saves through design/update-design.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button } from '@wordpress/components';
 import { Stack, Text } from '@wordpress/ui';
 import { PROPERTIES, PropertyRow, SECTIONS, describePatch, isEmptyPatch } from '../controls';
 import { Frame, Loading, Status, TOOLS, callTool, tellModel, useHost } from './host';
 
+const inScope = ( property, { section, paths = [] } ) => property.section === section || paths.includes( property.path );
+
 function App() {
 	const [ design, setDesign ] = useState( null );
 	const [ patch, setPatch ] = useState( {} );
 	const [ status, setStatus ] = useState( { kind: 'idle' } );
+	const [ media, setMedia ] = useState( [] );
 	const { app, isConnected, error } = useHost( 'wordpress-edit-design', ( next ) => {
 		setDesign( next );
 		setPatch( {} );
 	} );
 
+	const wantsMedia = !! design && PROPERTIES.some( ( p ) => p.kind === 'image' && inScope( p, design.scope ) );
+	useEffect( () => {
+		if ( isConnected && wantsMedia ) {
+			callTool( app, TOOLS.listMedia, {} )
+				.then( ( result ) => setMedia( result.images ) )
+				.catch( ( e ) => setStatus( { kind: 'error', message: `Could not load the media library: ${ e.message }` } ) );
+		}
+	}, [ app, isConnected, wantsMedia ] );
+
 	if ( error || ! isConnected || ! design ) {
 		return <Loading error={ error } text="Loading the design…" />;
 	}
 
-	const { section, paths = [] } = design.scope;
 	const groups = SECTIONS.map( ( s ) => ( {
 		...s,
-		properties: PROPERTIES.filter( ( p ) => p.section === s.key && ( p.section === section || paths.includes( p.path ) ) ),
+		properties: PROPERTIES.filter( ( p ) => p.section === s.key && inScope( p, design.scope ) ),
 	} ) ).filter( ( g ) => g.properties.length );
 
 	const save = async () => {
@@ -47,7 +58,7 @@ function App() {
 				<Stack key={ g.key } direction="column" gap="lg" render={ <section /> }>
 					<Text variant="heading-sm" render={ <h2 /> }>{ g.label }</Text>
 					{ g.properties.map( ( property ) => (
-						<PropertyRow key={ property.path } property={ property } design={ design } patch={ patch } onChange={ setPatch } />
+						<PropertyRow key={ property.path } property={ property } design={ design } patch={ patch } onChange={ setPatch } media={ media } />
 					) ) }
 				</Stack>
 			) ) }

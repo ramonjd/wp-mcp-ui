@@ -1,12 +1,13 @@
 // One control for one theme.json value. The kind decides the component; the
 // value and onChange always speak theme.json (hex, var:preset|…, CSS lengths).
 import {
+	Button,
 	ColorPalette,
 	FontSizePicker,
 	__experimentalUnitControl as UnitControl,
 	__experimentalNumberControl as NumberControl,
 } from '@wordpress/components';
-import { InputControl, SelectControl } from '@wordpress/ui';
+import { InputControl, SelectControl, Stack } from '@wordpress/ui';
 import { parsePreset, presetList, presetRef, resolvePreset } from './theme-json';
 
 const WEIGHTS = [ '100', '200', '300', '400', '500', '600', '700', '800', '900' ];
@@ -32,7 +33,7 @@ function Select( { label, hideLabelFromVision, value, onChange, items } ) {
 	);
 }
 
-export default function ValueControl( { kind, label, hideLabelFromVision, value, onChange, settings } ) {
+export default function ValueControl( { kind, label, hideLabelFromVision, value, onChange, settings, media = [] } ) {
 	switch ( kind ) {
 		case 'color': {
 			const groups = [ 'theme', 'custom', 'default' ]
@@ -94,6 +95,32 @@ export default function ValueControl( { kind, label, hideLabelFromVision, value,
 					min={ 0 }
 					__next40pxDefaultSize
 				/>
+			);
+		case 'image':
+			return (
+				<Stack direction="column" gap="sm">
+					<InputControl
+						label={ label }
+						hideLabelFromVision={ hideLabelFromVision }
+						type="url"
+						placeholder="https://"
+						value={ value?.url ?? '' }
+						onValueChange={ ( url ) => onChange( url ? { url, source: 'url' } : undefined ) }
+					/>
+					<Stack direction="row" gap="sm" wrap="wrap">
+						{ media.map( ( image ) => (
+							<Button
+								key={ image.id }
+								label={ image.title || image.alt || image.url }
+								isPressed={ value?.url === image.url }
+								onClick={ () => onChange( { url: image.url, id: image.id, source: 'file', title: image.title } ) }
+								style={ { padding: 2, height: 'auto' } }
+							>
+								<img src={ image.url } alt="" width={ 64 } height={ 64 } style={ { display: 'block', objectFit: 'cover' } } />
+							</Button>
+						) ) }
+					</Stack>
+				</Stack>
 			);
 		case 'length':
 			if ( ! isSimpleLength( value ) ) {

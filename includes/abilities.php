@@ -68,6 +68,7 @@ const PROPERTIES = array(
 	'styles.elements.button.border.radius'               => 'buttons',
 	'styles.elements.link.color.text'                    => 'links',
 	'styles.elements.link.typography.textDecoration'     => 'links',
+	'styles.background.backgroundImage'                  => 'background',
 );
 
 /**
@@ -198,7 +199,7 @@ function register_abilities(): void {
 		array(
 			'label'                 => __( 'Edit design', 'wordpress-mcp-design-tools' ),
 			'description'           => __(
-				'Shows the user an inline editor with only the design controls they asked about, so they can change the values themselves. Pass a section (all the controls for colours, typography, headings, buttons or links) or a list of paths (exactly those controls). Changes nothing on its own; the user saves from the editor. Returns the same design data as design/get-design plus the scope it was opened with.',
+				'Shows the user an inline editor with only the design controls they asked about, so they can change the values themselves. Pass a section (all the controls for colours, typography, headings, buttons, links or the background image) or a list of paths (exactly those controls). Changes nothing on its own; the user saves from the editor. Returns the same design data as design/get-design plus the scope it was opened with.',
 				'wordpress-mcp-design-tools'
 			),
 			'category'              => 'design',
@@ -387,6 +388,43 @@ function register_abilities(): void {
 	);
 
 	wp_register_ability(
+		'design/list-media',
+		array(
+			'label'                 => __( 'List media images', 'wordpress-mcp-design-tools' ),
+			'description'           => __( 'Returns the 20 most recent images in the media library with their id, URL, alt text and title. Read only. Use it to find an image URL for a design value such as styles.background.backgroundImage.', 'wordpress-mcp-design-tools' ),
+			'category'              => 'design',
+			'output_schema'         => array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'images' => array(
+						'type'  => 'array',
+						'items' => array(
+							'type'       => 'object',
+							'properties' => array(
+								'id'    => array( 'type' => 'integer' ),
+								'url'   => array( 'type' => 'string' ),
+								'alt'   => array( 'type' => 'string' ),
+								'title' => array( 'type' => 'string' ),
+							),
+						),
+					),
+				),
+				'required'             => array( 'images' ),
+				'additionalProperties' => false,
+			),
+			'execute_callback'      => __NAMESPACE__ . '\list_media',
+			'required_capabilities' => array( 'upload_files' ),
+			'meta'                  => array(
+				'annotations' => array(
+					'readonly'    => true,
+					'destructive' => false,
+					'idempotent'  => true,
+				),
+			),
+		)
+	);
+
+	wp_register_ability(
 		'design/get-color-palette',
 		array(
 			'label'                 => __( 'Get colour palette', 'wordpress-mcp-design-tools' ),
@@ -495,6 +533,7 @@ function add_to_default_server( $config ) {
 			'design/update-design',
 			'design/propose-design-options',
 			'design/revert-design',
+			'design/list-media',
 			'design/get-color-palette',
 			'design/update-color-palette',
 		)
@@ -687,6 +726,28 @@ function edit_design( $input ) {
 		return new \WP_Error( 'no_scope', __( 'Pass a section or a list of paths to edit.', 'wordpress-mcp-design-tools' ) );
 	}
 	return get_design() + array( 'scope' => (object) array_intersect_key( $input, array_flip( array( 'section', 'paths' ) ) ) );
+}
+
+function list_media(): array {
+	$attachments = get_posts(
+		array(
+			'post_type'      => 'attachment',
+			'post_mime_type' => 'image',
+			'post_status'    => 'inherit',
+			'numberposts'    => 20,
+		)
+	);
+	return array(
+		'images' => array_map(
+			static fn( $attachment ) => array(
+				'id'    => $attachment->ID,
+				'url'   => (string) wp_get_attachment_url( $attachment->ID ),
+				'alt'   => (string) get_post_meta( $attachment->ID, '_wp_attachment_image_alt', true ),
+				'title' => $attachment->post_title,
+			),
+			$attachments
+		),
+	);
 }
 
 function propose_design_options( $input ) {

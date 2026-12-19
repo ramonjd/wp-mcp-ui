@@ -8,6 +8,7 @@ export const SECTIONS = [
 	{ key: 'headings', label: 'Headings' },
 	{ key: 'buttons', label: 'Buttons' },
 	{ key: 'links', label: 'Links' },
+	{ key: 'background', label: 'Background' },
 ];
 
 export const PROPERTIES = [
@@ -40,4 +41,6 @@ export const PROPERTIES = [
 
 	{ path: 'styles.elements.link.color.text', label: 'Text colour', kind: 'color', section: 'links' },
 	{ path: 'styles.elements.link.typography.textDecoration', label: 'Underline', kind: 'textDecoration', section: 'links' },
+
+	{ path: 'styles.background.backgroundImage', label: 'Background image', kind: 'image', section: 'background' },
 ];

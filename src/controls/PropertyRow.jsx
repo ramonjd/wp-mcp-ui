@@ -5,7 +5,7 @@ import { Badge, Stack, Text } from '@wordpress/ui';
 import ValueControl from './ValueControl';
 import { getAt, mergePatch, setAt } from './theme-json';
 
-export default function PropertyRow( { property, design, patch, onChange } ) {
+export default function PropertyRow( { property, design, patch, onChange, media } ) {
 	const path = property.path.split( '.' );
 	const value = getAt( mergePatch( design, patch ), path );
 	const pendingValue = getAt( patch, path );
@@ -31,6 +31,7 @@ export default function PropertyRow( { property, design, patch, onChange } ) {
 				hideLabelFromVision
 				value={ value }
 				settings={ design.settings }
+				media={ media }
 				onChange={ ( v ) => onChange( setAt( patch, path, v ?? null ) ) }
 			/>
 		</Stack>
