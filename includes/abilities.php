@@ -39,37 +39,14 @@ const UI_RESOURCES = array(
 );
 
 /**
- * The paths design/edit-design can open, each with its section.
- * src/controls/properties.js holds the same list with labels and control kinds; change both together.
+ * The sections and properties the controls can edit, shared with the JavaScript
+ * in src/controls/properties.json so both sides accept the same paths.
  */
-const PROPERTIES = array(
-	'styles.color.text'                                  => 'colors',
-	'styles.color.background'                            => 'colors',
-	'styles.typography.fontFamily'                       => 'typography',
-	'styles.typography.fontSize'                         => 'typography',
-	'styles.typography.fontWeight'                       => 'typography',
-	'styles.typography.lineHeight'                       => 'typography',
-	'styles.typography.letterSpacing'                    => 'typography',
-	'styles.typography.textTransform'                    => 'typography',
-	'styles.elements.heading.color.text'                 => 'headings',
-	'styles.elements.heading.typography.fontFamily'      => 'headings',
-	'styles.elements.heading.typography.fontSize'        => 'headings',
-	'styles.elements.heading.typography.fontWeight'      => 'headings',
-	'styles.elements.heading.typography.lineHeight'      => 'headings',
-	'styles.elements.heading.typography.letterSpacing'   => 'headings',
-	'styles.elements.heading.typography.textTransform'   => 'headings',
-	'styles.elements.button.color.text'                  => 'buttons',
-	'styles.elements.button.color.background'            => 'buttons',
-	'styles.elements.button.typography.fontFamily'       => 'buttons',
-	'styles.elements.button.typography.fontSize'         => 'buttons',
-	'styles.elements.button.typography.fontWeight'       => 'buttons',
-	'styles.elements.button.typography.letterSpacing'    => 'buttons',
-	'styles.elements.button.typography.textTransform'    => 'buttons',
-	'styles.elements.button.border.radius'               => 'buttons',
-	'styles.elements.link.color.text'                    => 'links',
-	'styles.elements.link.typography.textDecoration'     => 'links',
-	'styles.background.backgroundImage'                  => 'background',
-);
+function properties(): array {
+	static $data = null;
+	$data ??= wp_json_file_decode( dirname( __DIR__ ) . '/src/controls/properties.json', array( 'associative' => true ) );
+	return $data;
+}
 
 /**
  * MCP Apps hints shared by every UI resource. Inline only keeps the view in
@@ -213,7 +190,7 @@ function register_abilities(): void {
 					'section' => array(
 						'type'        => 'string',
 						'description' => 'Open every control in this section.',
-						'enum'        => array_values( array_unique( PROPERTIES ) ),
+						'enum'        => array_column( properties()['sections'], 'key' ),
 					),
 					'paths'   => array(
 						'type'        => 'array',
@@ -222,7 +199,7 @@ function register_abilities(): void {
 						'uniqueItems' => true,
 						'items'       => array(
 							'type' => 'string',
-							'enum' => array_keys( PROPERTIES ),
+							'enum' => array_column( properties()['properties'], 'path' ),
 						),
 					),
 					'together' => array(
