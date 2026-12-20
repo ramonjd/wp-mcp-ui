@@ -433,6 +433,51 @@ function register_abilities(): void {
 	);
 
 	wp_register_ability(
+		'design/upload-media',
+		array(
+			'label'                 => __( 'Upload an image', 'wordpress-mcp-design-tools' ),
+			'description'           => __( 'Adds an image file to the media library and returns it in the same shape as design/list-media. Called by the editor view when the user uploads a file; you do not need to call it yourself.', 'wordpress-mcp-design-tools' ),
+			'category'              => 'design',
+			'input_schema'          => array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'filename' => array(
+						'type'      => 'string',
+						'minLength' => 1,
+					),
+					'data'     => array(
+						'type'        => 'string',
+						'description' => 'The file contents, base64 encoded.',
+						'minLength'   => 1,
+					),
+					'alt'      => array( 'type' => 'string' ),
+				),
+				'required'             => array( 'filename', 'data' ),
+				'additionalProperties' => false,
+			),
+			'output_schema'         => array(
+				'type'       => 'object',
+				'properties' => array(
+					'id'    => array( 'type' => 'integer' ),
+					'url'   => array( 'type' => 'string' ),
+					'alt'   => array( 'type' => 'string' ),
+					'title' => array( 'type' => 'string' ),
+				),
+				'required'   => array( 'id', 'url' ),
+			),
+			'execute_callback'      => __NAMESPACE__ . '\upload_media',
+			'required_capabilities' => array( 'upload_files' ),
+			'meta'                  => array(
+				'annotations' => array(
+					'readonly'    => false,
+					'destructive' => false,
+					'idempotent'  => false,
+				),
+			),
+		)
+	);
+
+	wp_register_ability(
 		'design/get-color-palette',
 		array(
 			'label'                 => __( 'Get colour palette', 'wordpress-mcp-design-tools' ),
@@ -542,6 +587,7 @@ function add_to_default_server( $config ) {
 			'design/propose-design-options',
 			'design/revert-design',
 			'design/list-media',
+			'design/upload-media',
 			'design/get-color-palette',
 			'design/update-color-palette',
 		)
@@ -755,6 +801,39 @@ function list_media(): array {
 			),
 			$attachments
 		),
+	);
+}
+
+/**
+ * Sends the file to core's attachments controller, which checks the type and
+ * size, creates the attachment and generates the smaller image sizes.
+ */
+function upload_media( $input ) {
+	$bytes = base64_decode( $input['data'], true );
+	if ( false === $bytes ) {
+		return new \WP_Error( 'invalid_data', __( 'The file data is not valid base64.', 'wordpress-mcp-design-tools' ) );
+	}
+	if ( strlen( $bytes ) > wp_max_upload_size() ) {
+		return new \WP_Error( 'too_large', sprintf( __( 'The file is larger than the %s upload limit.', 'wordpress-mcp-design-tools' ), size_format( wp_max_upload_size() ) ) );
+	}
+	$filename = sanitize_file_name( $input['filename'] );
+	$request  = new \WP_REST_Request( 'POST', '/wp/v2/media' );
+	$request->set_header( 'Content-Type', wp_check_filetype( $filename )['type'] ?: 'application/octet-stream' );
+	$request->set_header( 'Content-Disposition', 'attachment; filename="' . $filename . '"' );
+	$request->set_body( $bytes );
+	if ( isset( $input['alt'] ) ) {
+		$request->set_param( 'alt_text', $input['alt'] );
+	}
+	$response = rest_do_request( $request );
+	if ( $response->is_error() ) {
+		return $response->as_error();
+	}
+	$attachment = $response->get_data();
+	return array(
+		'id'    => $attachment['id'],
+		'url'   => $attachment['source_url'],
+		'alt'   => $attachment['alt_text'],
+		'title' => $attachment['title']['raw'] ?? $attachment['title']['rendered'],
 	);
 }
 

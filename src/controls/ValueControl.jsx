@@ -1,9 +1,12 @@
 // One control for one theme.json value. The kind decides the component; the
 // value and onChange always speak theme.json (hex, var:preset|…, CSS lengths).
+// For images the host supplies the media list and, if it can, onUpload: a file in,
+// a promise of { id, url, alt, title } out. Without onUpload there is no upload button.
 import {
 	Button,
 	ColorPalette,
 	FontSizePicker,
+	FormFileUpload,
 	__experimentalUnitControl as UnitControl,
 	__experimentalNumberControl as NumberControl,
 } from '@wordpress/components';
@@ -33,7 +36,7 @@ function Select( { label, hideLabelFromVision, value, onChange, items } ) {
 	);
 }
 
-export default function ValueControl( { kind, label, hideLabelFromVision, value, onChange, settings, media = [] } ) {
+export default function ValueControl( { kind, label, hideLabelFromVision, value, onChange, settings, media = [], onUpload } ) {
 	switch ( kind ) {
 		case 'color': {
 			const groups = [ 'theme', 'custom', 'default' ]
@@ -107,7 +110,24 @@ export default function ValueControl( { kind, label, hideLabelFromVision, value,
 						value={ value?.url ?? '' }
 						onValueChange={ ( url ) => onChange( url ? { url, source: 'url' } : undefined ) }
 					/>
-					<Stack direction="row" gap="sm" wrap="wrap">
+					<Stack direction="row" gap="sm" wrap="wrap" align="center">
+						{ onUpload && (
+							<FormFileUpload
+								accept="image/*"
+								onClick={ ( event ) => ( event.target.value = '' ) }
+								onChange={ ( event ) => {
+									const file = event.currentTarget.files?.[ 0 ];
+									if ( file ) {
+										// A failed upload is reported by the host; the value stays as it was.
+										onUpload( file ).then( ( image ) => onChange( { url: image.url, id: image.id, source: 'file', title: image.title } ), () => {} );
+									}
+								} }
+								variant="secondary"
+								__next40pxDefaultSize
+							>
+								Upload
+							</FormFileUpload>
+						) }
 						{ media.map( ( image ) => (
 							<Button
 								key={ image.id }

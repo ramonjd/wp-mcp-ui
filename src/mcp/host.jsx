@@ -11,6 +11,7 @@ export const TOOLS = {
 	revertDesign: 'design-revert-design',
 	updatePalette: 'design-update-color-palette',
 	listMedia: 'design-list-media',
+	uploadMedia: 'design-upload-media',
 };
 
 export function useHost( name, onToolResult ) {

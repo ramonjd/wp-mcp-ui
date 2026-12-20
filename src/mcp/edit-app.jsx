@@ -29,6 +29,26 @@ function App() {
 		}
 	}, [ app, isConnected, wantsMedia ] );
 
+	// The view cannot reach the REST API, so the file goes to WordPress as a tool call.
+	const upload = async ( file ) => {
+		setStatus( { kind: 'saving' } );
+		try {
+			const data = await new Promise( ( resolve, reject ) => {
+				const reader = new FileReader();
+				reader.onload = () => resolve( reader.result.split( ',' )[ 1 ] );
+				reader.onerror = () => reject( reader.error );
+				reader.readAsDataURL( file );
+			} );
+			const image = await callTool( app, TOOLS.uploadMedia, { filename: file.name, data } );
+			setMedia( ( current ) => [ image, ...current ] );
+			setStatus( { kind: 'saved', message: `Uploaded ${ file.name }. Save to use it.` } );
+			return image;
+		} catch ( e ) {
+			setStatus( { kind: 'error', message: `Could not upload ${ file.name }: ${ e.message }` } );
+			throw e;
+		}
+	};
+
 	if ( error || ! isConnected || ! design ) {
 		return <Loading error={ error } text="Loading the design…" />;
 	}
@@ -75,13 +95,13 @@ function App() {
 	return (
 		<Frame>
 			{ shared && (
-				<PropertyRow property={ sharedProperty } design={ design } patch={ patch } onChange={ setShared } media={ media } />
+				<PropertyRow property={ sharedProperty } design={ design } patch={ patch } onChange={ setShared } media={ media } onUpload={ upload } />
 			) }
 			{ ! shared && groups.map( ( g ) => (
 				<Stack key={ g.key } direction="column" gap="lg" render={ <section /> }>
 					<Text variant="heading-sm" render={ <h2 /> }>{ g.label }</Text>
 					{ g.properties.map( ( property ) => (
-						<PropertyRow key={ property.path } property={ property } design={ design } patch={ patch } onChange={ setPatch } media={ media } />
+						<PropertyRow key={ property.path } property={ property } design={ design } patch={ patch } onChange={ setPatch } media={ media } onUpload={ upload } />
 					) ) }
 				</Stack>
 			) ) }
