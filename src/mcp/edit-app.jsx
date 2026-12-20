@@ -1,14 +1,11 @@
-// The property editor: opened by design/edit-design with a section or a list of
-// paths, it shows only those controls and saves through design/update-design.
+// The MCP view for PropertyControls: opened by design/edit-design with a scope,
+// it saves through design/update-design and uploads through design/upload-media.
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button } from '@wordpress/components';
-import { Stack, Text } from '@wordpress/ui';
-import { PROPERTIES, PropertyRow, SECTIONS, describePatch, getAt, isEmptyPatch, setAt } from '../controls';
+import { Stack } from '@wordpress/ui';
+import { PROPERTIES, PropertyControls, describePatch, inScope, isEmptyPatch } from '../controls';
 import { Frame, Loading, Status, TOOLS, callTool, tellModel, useHost } from './host';
-
-const inSection = ( property, section ) => property.section === section || !! property.alsoIn?.includes( section );
-const inScope = ( property, { section, paths = [] } ) => inSection( property, section ) || paths.includes( property.path );
 
 function App() {
 	const [ design, setDesign ] = useState( null );
@@ -53,30 +50,6 @@ function App() {
 		return <Loading error={ error } text="Loading the design…" />;
 	}
 
-	// A property shown outside its own section is named after it: "Buttons: background colour".
-	const { section } = design.scope;
-	const groupOf = ( p ) => ( section && inSection( p, section ) ? section : p.section );
-	const groups = SECTIONS.map( ( s ) => ( {
-		...s,
-		properties: PROPERTIES.filter( ( p ) => inScope( p, design.scope ) && groupOf( p ) === s.key ).map( ( p ) =>
-			p.section === s.key ? p : { ...p, label: `${ SECTIONS.find( ( h ) => h.key === p.section ).label }: ${ p.label.toLowerCase() }` }
-		),
-	} ) ).filter( ( g ) => g.properties.length );
-
-	// together: one control whose value is written to every path, saved as one patch.
-	// Only when every path takes the same kind of value; otherwise each gets its own.
-	const linked = PROPERTIES.filter( ( p ) => design.scope.paths?.includes( p.path ) );
-	const shared = design.scope.together && linked.length > 1 && linked.every( ( p ) => p.kind === linked[ 0 ].kind );
-	const owner = ( p ) => ( [ 'colors', 'typography' ].includes( p.section ) ? 'Site' : SECTIONS.find( ( h ) => h.key === p.section ).label );
-	const sharedProperty = shared && {
-		...linked[ 0 ],
-		label: linked.map( ( p ) => `${ owner( p ) } ${ p.label.toLowerCase() }` ).join( ', ' ),
-	};
-	const setShared = ( next ) => {
-		const value = getAt( next, linked[ 0 ].path.split( '.' ) );
-		setPatch( linked.slice( 1 ).reduce( ( out, p ) => setAt( out, p.path.split( '.' ), value ), next ) );
-	};
-
 	const save = async () => {
 		setStatus( { kind: 'saving' } );
 		try {
@@ -94,17 +67,7 @@ function App() {
 	const dirty = ! isEmptyPatch( patch );
 	return (
 		<Frame>
-			{ shared && (
-				<PropertyRow property={ sharedProperty } design={ design } patch={ patch } onChange={ setShared } media={ media } onUpload={ upload } />
-			) }
-			{ ! shared && groups.map( ( g ) => (
-				<Stack key={ g.key } direction="column" gap="lg" render={ <section /> }>
-					<Text variant="heading-sm" render={ <h2 /> }>{ g.label }</Text>
-					{ g.properties.map( ( property ) => (
-						<PropertyRow key={ property.path } property={ property } design={ design } patch={ patch } onChange={ setPatch } media={ media } onUpload={ upload } />
-					) ) }
-				</Stack>
-			) ) }
+			<PropertyControls scope={ design.scope } design={ design } patch={ patch } onChange={ setPatch } media={ media } onUpload={ upload } />
 			<Stack direction="row" gap="sm" align="center" wrap="wrap">
 				<Button variant="primary" onClick={ save } disabled={ ! dirty || status.kind === 'saving' } isBusy={ status.kind === 'saving' } accessibleWhenDisabled __next40pxDefaultSize>
 					Save to WordPress
